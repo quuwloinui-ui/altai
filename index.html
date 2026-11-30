@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معرض الطائي</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#faf8f3;--card:#fff;--tx:#14110c;--mu:#7a725f;--gold:#b8923a;--bd:#e6dfcf}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#181818;--tx:#f4efe3;--mu:#9a927f;--gold:#d4af5f;--bd:#2c2820}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Cairo,system-ui,sans-serif}
+header{text-align:center;padding:28px 16px 8px}h1{margin:0;font-size:28px;color:var(--gold)}.sub{color:var(--mu);font-size:14px}
+.bar{display:flex;gap:8px;max-width:900px;margin:12px auto;padding:0 14px}
+input,textarea{width:100%;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit}
+button,.btn{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:var(--gold);color:#111;font-weight:600;text-decoration:none;display:inline-block;text-align:center}
+.g{background:transparent;border:1px solid var(--bd);color:var(--tx)}.r{background:#b3261e;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;max-width:1000px;margin:0 auto;padding:8px 14px 24px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden;cursor:pointer}
+.c img,.ph{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--bd)}
+.c>div{padding:10px}.n{font-weight:600;font-size:15px}.p{color:var(--gold);font-weight:700;font-size:14px;margin-top:4px}.tag{font-size:12px;color:#b3261e}
+.m{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+@media(min-width:700px){.m{align-items:center}}
+.mb{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+@media(min-width:700px){.mb{border-radius:18px}}
+.big{width:100%;border-radius:12px;max-height:60vh;object-fit:contain;background:var(--card)}
+.th{display:flex;gap:6px;overflow:auto;margin:8px 0}.th img{width:56px;height:56px;object-fit:cover;border-radius:8px;cursor:pointer}
+label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mu)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.li{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}.li span{flex:1}
+.more{display:block;margin:0 auto 30px}footer{text-align:center;color:var(--mu);font-size:13px;padding:16px}footer a{color:var(--gold);margin:0 8px}
+</style></head><body><div id="root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// ====== الصق إعدادات Firebase هنا (من لوحة Firebase) ======
+const firebaseConfig = {
+  apiKey: "AIzaSyARwjrABmGCtSlPvlhymAmrERLL01-h-mo",
+  authDomain: "marith-8b92b.firebaseapp.com",
+  projectId: "marith-8b92b",
+  storageBucket: "marith-8b92b.firebasestorage.app",
+  messagingSenderId: "49738547442",
+  appId: "1:49738547442:web:fefb4a84537a1ec03b506b"
+};
+// =========================================================
+firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore(),auth=firebase.auth();
+const $=s=>document.querySelector(s);
+let P=[],S={name:'معرض الطائي',wa:'',ig:'https://www.instagram.com/_zg_j/',tg:''},owner=false,q='',shown=24;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+const fmt=n=>Number(n).toLocaleString('en-US');
+const price=p=>[p.iqd?fmt(p.iqd)+' دينار':'',p.usd?fmt(p.usd)+' دولار':''].filter(Boolean).join(' | ')||'السعر عالاتصال';
+async function load(){
+ try{const s=await db.collection('meta').doc('settings').get();if(s.exists)S={...S,...s.data()}}catch(e){}
+ try{const r=await db.collection('products').orderBy('t','desc').get();P=r.docs.map(d=>({id:d.id,...d.data()}))}catch(e){alert('تأكد من إعدادات Firebase')}
+ home();
+}
+function waLink(text){return S.wa?'https://wa.me/'+S.wa.replace(/\D/g,'')+(text?'?text='+encodeURIComponent(text):''):''}
+function home(){
+ const f=P.filter(p=>(owner||!p.hide)&&(!q||norm(p.name+' '+p.code+' '+p.desc).includes(norm(q))));
+ $('#root').innerHTML=`<header><h1>${esc(S.name)}</h1><div class="sub">تصفح منتجاتنا وأسعارنا</div></header>
+ <div class="bar"><input id="s" placeholder="دوّر على منتج..." value="${esc(q)}">${owner?'<button id="adm">إدارة</button>':''}</div>
+ <div class="grid">${f.slice(0,shown).map(p=>`<div class="c" data-id="${p.id}">${p.thumb?`<img loading="lazy" src="${p.thumb}">`:'<div class="ph"></div>'}<div><div class="n">${esc(p.name)}</div><div class="p">${price(p)}</div>${p.sold?'<div class="tag">خلصت</div>':''}${p.hide?'<div class="tag">مخفي</div>':''}</div></div>`).join('')||'<p class="sub" style="grid-column:1/-1;text-align:center">ماكو منتجات</p>'}</div>
+ ${f.length>shown?'<button class="more g" id="more">عرض المزيد</button>':''}
+ <footer>${waLink()?`<a href="${waLink()}">واتساب</a>`:''}${S.ig?`<a href="${esc(S.ig)}">إنستغرام</a>`:''}${S.tg?`<a href="${esc(S.tg)}">تلغرام</a>`:''}<br><br><a href="#" id="lg" style="color:var(--mu);font-size:11px">${owner?'تسجيل خروج':'دخول المالك'}</a></footer>`;
+ const s=$('#s');s.oninput=()=>{q=s.value;shown=24;const pos=s.selectionStart;home();const n=$('#s');n.focus();n.setSelectionRange(pos,pos)};
+ document.querySelectorAll('.c').forEach(c=>c.onclick=()=>detail(c.dataset.id));
+ if($('#more'))$('#more').onclick=()=>{shown+=24;home()};
+ if($('#adm'))$('#adm').onclick=admin;
+ $('#lg').onclick=async e=>{e.preventDefault();if(owner){await auth.signOut()}else{const em=prompt('الإيميل');const pw=em&&prompt('كلمة المرور');if(pw)try{await auth.signInWithEmailAndPassword(em,pw)}catch(x){alert('بيانات الدخول غلط')}}};
+}
+function modal(h){const m=document.createElement('div');m.className='m';m.innerHTML='<div class="mb">'+h+'</div>';m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);return m}
+async function detail(id){
+ const p=P.find(x=>x.id===id);if(!p)return;
+ const m=modal(`<div id="gal">${p.thumb?`<img class="big" src="${p.thumb}">`:''}</div><h2 style="margin:6px 0">${esc(p.name)}</h2><div class="p" style="font-size:18px">${price(p)}</div>
+ ${p.code?`<div class="sub">الكود: ${esc(p.code)}</div>`:''}${p.sold?'<div class="tag">خلصت</div>':''}<p style="white-space:pre-wrap">${esc(p.desc)}</p>
+ <div class="row">${S.wa?`<a class="btn" href="${waLink('هلا، أريد أستفسر عن هذا المنتج:\n'+p.name+(p.code?'\nالكود: '+p.code:'')+'\nالسعر: '+price(p))}">واتساب</a>`:''}${S.ig?`<a class="btn g" href="${esc(S.ig)}">إنستغرام</a>`:''}${S.tg?`<a class="btn g" href="${esc(S.tg)}">تلغرام</a>`:''}</div>
+ <button class="g" id="x" style="width:100%;margin-top:8px">سدّ</button>`);
+ m.querySelector('#x').onclick=()=>m.remove();
+ try{const d=await db.collection('images').doc(id).get();const l=d.exists?d.data().list:[];
+  if(l.length){m.querySelector('#gal').innerHTML=`<img class="big" id="bg" src="${l[0]}"><div class="th">${l.map((u,i)=>`<img src="${u}" data-i="${i}">`).join('')}</div>`;
+   m.querySelectorAll('.th img').forEach(t=>t.onclick=()=>m.querySelector('#bg').src=l[+t.dataset.i])}}catch(e){}
+}
+function admin(){
+ const m=modal(`<h2 style="margin:0 0 8px">لوحة التحكم</h2><div class="row"><button id="add">+ منتج جديد</button><button class="g" id="set">الإعدادات</button><button class="g" id="x">سدّ</button></div>
+ <div>${P.map(p=>`<div class="li"><span>${esc(p.name)}${p.hide?' (مخفي)':''}</span><button class="g" data-e="${p.id}">تعديل</button><button class="r" data-d="${p.id}">حذف</button></div>`).join('')}</div>`);
+ m.querySelector('#x').onclick=()=>m.remove();
+ m.querySelector('#add').onclick=()=>{m.remove();edit({})};
+ m.querySelector('#set').onclick=()=>{m.remove();settings()};
+ m.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{m.remove();edit(P.find(p=>p.id===b.dataset.e))});
+ m.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('متأكد تريد تحذف المنتج؟')){await db.collection('products').doc(b.dataset.d).delete();await db.collection('images').doc(b.dataset.d).delete();m.remove();load()}});
+}
+function settings(){
+ const m=modal(`<h2>الإعدادات</h2><label>اسم المعرض</label><input id="a" value="${esc(S.name)}"><label>رقم الواتساب (مثل 9647XXXXXXXXX)</label><input id="b" dir="ltr" value="${esc(S.wa)}"><label>رابط إنستغرام</label><input id="c" dir="ltr" value="${esc(S.ig)}"><label>رابط تلغرام (اختياري)</label><input id="t" dir="ltr" value="${esc(S.tg)}"><div class="row" style="margin-top:14px"><button id="ok">حفظ</button><button class="g" id="x">إلغاء</button></div>`);
+ m.querySelector('#x').onclick=()=>m.remove();
+ m.querySelector('#ok').onclick=async()=>{S={name:m.querySelector('#a').value,wa:m.querySelector('#b').value,ig:m.querySelector('#c').value,tg:m.querySelector('#t').value};await db.collection('meta').doc('settings').set(S);m.remove();home()};
+}
+async function shrink(f,max,qlt){
+ const bm=await createImageBitmap(f),r=Math.min(1,max/Math.max(bm.width,bm.height));
+ const c=document.createElement('canvas');c.width=Math.round(bm.width*r);c.height=Math.round(bm.height*r);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+ return c.toDataURL('image/webp',qlt);
+}
+async function edit(p){
+ let imgs=[];if(p.id){try{const d=await db.collection('images').doc(p.id).get();if(d.exists)imgs=d.data().list}catch(e){}}
+ const m=modal(`<h2>${p.name?'تعديل منتج':'منتج جديد'}</h2>
+ <label>الاسم</label><input id="n" value="${esc(p.name)}"><label>الكود (اختياري)</label><input id="k" value="${esc(p.code)}">
+ <div class="row"><div><label>السعر بالدينار</label><input id="i" type="number" inputmode="numeric" value="${p.iqd||''}"></div><div><label>السعر بالدولار</label><input id="u" type="number" inputmode="numeric" value="${p.usd||''}"></div></div>
+ <label>الوصف والمواصفات</label><textarea id="d" rows="4">${esc(p.desc)}</textarea>
+ <label>الصور (الأولى هي الرئيسية، لحد 8 صور)</label><div class="th" id="ims"></div><input id="f" type="file" accept="image/*" multiple>
+ <label><input type="checkbox" id="s" style="width:auto" ${p.sold?'checked':''}> خلصت (غير متوفر)</label>
+ <label><input type="checkbox" id="h" style="width:auto" ${p.hide?'checked':''}> إخفاء من الصفحة</label>
+ <div class="row" style="margin-top:14px"><button id="ok">حفظ</button><button class="g" id="x">إلغاء</button></div>`);
+ const draw=()=>{const t=m.querySelector('#ims');t.innerHTML=imgs.map((u,k)=>`<div style="text-align:center"><img src="${u}"><br><a data-f="${k}" style="font-size:11px;color:var(--gold)">رئيسية</a> <a data-r="${k}" style="font-size:11px;color:#b3261e">حذف</a></div>`).join('');
+  t.querySelectorAll('[data-f]').forEach(a=>a.onclick=()=>{const [x]=imgs.splice(+a.dataset.f,1);imgs.unshift(x);draw()});
+  t.querySelectorAll('[data-r]').forEach(a=>a.onclick=()=>{imgs.splice(+a.dataset.r,1);draw()})};
+ draw();
+ m.querySelector('#f').onchange=async e=>{for(const f of e.target.files){if(imgs.length>=8)break;imgs.push(await shrink(f,1000,.72));draw()}};
+ m.querySelector('#x').onclick=()=>m.remove();
+ m.querySelector('#ok').onclick=async()=>{
+  const v=id=>m.querySelector(id);if(!v('#n').value.trim()){alert('اكتب اسم المنتج');return}
+  if(JSON.stringify(imgs).length>950000){alert('الصور كبيرة، قلل عددها');return}
+  const ref=p.id?db.collection('products').doc(p.id):db.collection('products').doc();
+  const thumb=imgs[0]?await (async()=>{const b=await (await fetch(imgs[0])).blob();return shrink(b,420,.6)})():'';
+  const data={name:v('#n').value.trim(),code:v('#k').value.trim(),iqd:+v('#i').value||0,usd:+v('#u').value||0,desc:v('#d').value,sold:v('#s').checked,hide:v('#h').checked,thumb,t:p.t||Date.now()};
+  try{await ref.set(data);await db.collection('images').doc(ref.id).set({list:imgs});m.remove();load()}catch(e){alert('ما انحفظ: '+e.message)}
+ };
+}
+auth.onAuthStateChanged(u=>{owner=!!u;home()});
+load();
+</script></body></html>
